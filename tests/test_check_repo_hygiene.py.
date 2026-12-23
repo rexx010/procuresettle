@@ -1,0 +1,219 @@
+
+#!/usr/bin/env python3
+"""Offline unit tests for scripts/check-repo-hygiene.sh."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE_SCRIPT = ROOT / "scripts" / "check-repo-hygiene.sh"
+
+REVIEWED_SETTINGS = """{
+  "rust-analyzer.cargo.target": "wasm32v1-none",
+  "rust-analyzer.check.command": "clippy",
+  "[rust]": {
+    "editor.formatOnSave": true
+  }
+}
+"""
+
+
+class RepoHygieneTests(unittest.TestCase):
+    """Exercise repository hygiene checks in isolated Git repositories."""
+
+    def git(self, root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def create_repo(
+        self,
+        initial_files: dict[str, str] | None = None,
+    ) -> Path:
+        """Create a temporary repository containing the hygiene script."""
+
+        temporary_directory = tempfile.mkdtemp(prefix="repo-hygiene-")
+        root = Path(temporary_directory)
+
+        scripts_directory = root / "scripts"
+        scripts_directory.mkdir(parents=True)
+
+        shutil.copy2(SOURCE_SCRIPT, scripts_directory / SOURCE_SCRIPT.name)
+
+        self.git(root, "init", "--quiet")
+        self.git(root, "config", "user.name", "Hygiene Tests")
+        self.git(root, "config", "user.email", "hygiene@example.com")
+
+        for relative_path, content in (initial_files or {}).items():
+            file_path = root / relative_path
+            file_path.parent.mkdir(parents=True, exist_ok=True)
+            file_path.write_text(content, encoding="utf-8")
+
+        self.git(root, "add", "-A")
+        self.git(root, "commit", "-m", "Initial test repository")
+
+        return root
+
+    def run_hygiene(
+        self,
+        root: Path,
+        ref: str | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        """Run the hygiene script in the temporary repository."""
+
+        script = root / "scripts" / "check-repo-hygiene.sh"
+
+        command = ["bash", str(script)]
+
+        if ref is not None:
+            command.append(ref)
+
+        return subprocess.run(
+            command,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def track_changes(self, root: Path) -> None:
+        """Add test files to the Git index."""
+
+        self.git(root, "add", "-A")
+
+    def test_clean_working_tree_passes(self) -> None:
+        root = self.create_repo()
+
+        try:
+            result = self.run_hygiene(root)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Repository hygiene check passed.", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+    def test_valid_head_ref_passes(self) -> None:
+        root = self.create_repo()
+
+        try:
+            result = self.run_hygiene(root, "HEAD")
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Repository hygiene check passed.", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+    def test_unknown_ref_returns_exit_code_two(self) -> None:
+        root = self.create_repo()
+
+        try:
+            result = self.run_hygiene(root, "unknown-reference")
+
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Error: unknown ref", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+    def test_disallowed_vscode_tasks_file_fails(self) -> None:
+        root = self.create_repo()
+
+        try:
+            tasks_file = root / ".vscode" / "tasks.json"
+            tasks_file.parent.mkdir(parents=True)
+            tasks_file.write_text("{}", encoding="utf-8")
+
+            self.track_changes(root)
+
+            result = self.run_hygiene(root)
+
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("editor or devcontainer config", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+    def test_modified_vscode_settings_file_fails(self) -> None:
+        root = self.create_repo(
+            {".vscode/settings.json": REVIEWED_SETTINGS}
+        )
+
+        try:
+            settings_file = root / ".vscode" / "settings.json"
+            settings_file.write_text(
+                '{"editor.formatOnSave": false}\n',
+                encoding="utf-8",
+            )
+
+            result = self.run_hygiene(root)
+
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("VS Code settings must match", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+    def test_disallowed_binary_and_font_extensions_fail(self) -> None:
+        for extension in (".woff2", ".exe"):
+            with self.subTest(extension=extension):
+                root = self.create_repo()
+
+                try:
+                    binary_file = root / "assets" / f"payload{extension}"
+                    binary_file.parent.mkdir(parents=True)
+                    binary_file.write_bytes(b"\x00\x01\x02")
+
+                    self.track_changes(root)
+
+                    result = self.run_hygiene(root)
+
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("font or binary files", result.stdout)
+                finally:
+                    shutil.rmtree(root)
+
+    def test_npm_preinstall_hook_fails(self) -> None:
+        root = self.create_repo(
+            {
+                "package.json": (
+                    '{"scripts":{"preinstall":"echo unsafe"}}\n'
+                )
+            }
+        )
+
+        try:
+            result = self.run_hygiene(root)
+
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("npm lifecycle script", result.stdout)
+            self.assertIn("preinstall", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+    def test_allow_automatic_tasks_setting_fails(self) -> None:
+        root = self.create_repo(
+            {
+                "config/editor.json": (
+                    '{"task.allowAutomaticTasks": "on"}\n'
+                )
+            }
+        )
+
+        try:
+            result = self.run_hygiene(root)
+
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("auto-run task settings", result.stdout)
+            self.assertIn("allowAutomaticTasks", result.stdout)
+        finally:
+            shutil.rmtree(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
