@@ -1467,23 +1467,36 @@ fn funding_publishes_po_funded_event_with_buyer_and_total_value() {
     );
 }
 
+
 #[test]
 fn funding_before_acceptance_fails_without_moving_tokens_or_state() {
     let f = fixture();
     let lines = valid_lines(&f.env);
     let admin = StellarAssetClient::new(&f.env, &f.token);
+
     admin.mock_all_auths().mint(&f.buyer, &500);
     authorized_create(&f, 61, &lines);
-    let before_buyer = token_balance(&f, &f.buyer);
-    let before_contract = token_balance(&f, &f.contract);
 
-    assert!(f.client().mock_all_auths().try_fund_po(&61).is_err());
+    let po_before = header(&f, 61);
+    let buyer_before = token_balance(&f, &f.buyer);
+    let supplier_before = token_balance(&f, &f.supplier);
+    let contract_before = token_balance(&f, &f.contract);
+    let events_before = f.env.events().all();
 
-    let po = header(&f, 61);
-    assert_eq!(po.status, PoStatus::Draft);
-    assert_eq!(po.funded_value, 0);
-    assert_eq!(token_balance(&f, &f.buyer), before_buyer);
-    assert_eq!(token_balance(&f, &f.contract), before_contract);
+    assert_eq!(
+        f.client().mock_all_auths().try_fund_po(&61),
+        Err(Ok(PoError::InvalidState))
+    );
+
+    assert_eq!(header(&f, 61), po_before);
+    assert_eq!(header(&f, 61).status, PoStatus::Draft);
+    assert_eq!(header(&f, 61).funded_value, 0);
+
+    assert_eq!(token_balance(&f, &f.buyer), buyer_before);
+    assert_eq!(token_balance(&f, &f.supplier), supplier_before);
+    assert_eq!(token_balance(&f, &f.contract), contract_before);
+
+    assert_eq!(f.env.events().all(), events_before);
 }
 
 #[test]
@@ -1563,25 +1576,41 @@ fn insufficient_buyer_balance_cannot_leave_false_funded_state() {
     assert_eq!(token_balance(&f, &f.contract), before_contract);
 }
 
+
 #[test]
 fn duplicate_funding_cannot_charge_buyer_twice() {
     let f = fixture();
     let lines = valid_lines(&f.env);
     let admin = StellarAssetClient::new(&f.env, &f.token);
+
     admin.mock_all_auths().mint(&f.buyer, &500);
     create_and_accept(&f, 64, &lines);
+
     f.client().mock_all_auths().fund_po(&64);
-    let buyer_after_first = token_balance(&f, &f.buyer);
-    let contract_after_first = token_balance(&f, &f.contract);
 
-    assert!(f.client().mock_all_auths().try_fund_po(&64).is_err());
+    let po_before = header(&f, 64);
+    let buyer_before = token_balance(&f, &f.buyer);
+    let supplier_before = token_balance(&f, &f.supplier);
+    let contract_before = token_balance(&f, &f.contract);
+    let events_before = f.env.events().all();
 
-    let po = header(&f, 64);
-    assert_eq!(po.status, PoStatus::Funded);
-    assert_eq!(po.funded_value, po.total_value);
-    assert_eq!(token_balance(&f, &f.buyer), buyer_after_first);
-    assert_eq!(token_balance(&f, &f.contract), contract_after_first);
+    assert_eq!(
+        f.client().mock_all_auths().try_fund_po(&64),
+        Err(Ok(PoError::InvalidState))
+    );
+
+    assert_eq!(header(&f, 64), po_before);
+    assert_eq!(po_before.status, PoStatus::Funded);
+    assert_eq!(po_before.funded_value, po_before.total_value);
+
+    assert_eq!(token_balance(&f, &f.buyer), buyer_before);
+    assert_eq!(token_balance(&f, &f.supplier), supplier_before);
+    assert_eq!(token_balance(&f, &f.contract), contract_before);
+
+    assert_eq!(f.env.events().all(), events_before);
 }
+
+
 
 #[test]
 fn fund_cancelled_po_returns_invalid_state() {
@@ -1956,11 +1985,24 @@ fn duplicate_line_in_receipt_is_rejected_without_partial_state() {
     assert!(f.client().try_get_receipt_line(&79, &1, &1).is_err());
 }
 
+
 #[test]
 fn unknown_po_line_is_rejected_without_receipt_state() {
     let f = fixture();
     funded_flagship(&f, 80);
-    let quantities = soroban_sdk::vec![
+
+    let po_before = header(&f, 80);
+    let line_a_before = f.client().get_line(&80, &1);
+    let line_b_before = f.client().get_line(&80, &2);
+    let balances_before = (
+        token_balance(&f, &f.buyer),
+        token_balance(&f, &f.supplier),
+        token_balance(&f, &f.contract),
+    );
+    let events_before = f.env.events().all();
+
+    // Case 1: Receipt contains only an unknown PO line.
+    let unknown_only = soroban_sdk::vec![
         &f.env,
         ReceiptQuantityInput {
             line_id: 3,
@@ -1968,14 +2010,81 @@ fn unknown_po_line_is_rejected_without_receipt_state() {
         },
     ];
 
-    let result = f
+    let unknown_result = f
         .client()
         .mock_all_auths()
-        .try_submit_receipt(&80, &1, &quantities);
+        .try_submit_receipt(&80, &1, &unknown_only);
 
-    assert!(result.is_err());
-    assert!(f.client().try_get_receipt(&80, &1).is_err());
+    assert_eq!(
+        unknown_result,
+        Err(Ok(PoError::UnknownPoLine))
+    );
+
+    assert_eq!(
+        f.client().try_get_receipt(&80, &1),
+        Err(Ok(PoError::ReceiptNotFound))
+    );
+
+    // Case 2: A valid line followed by an unknown line.
+    let mixed_quantities = soroban_sdk::vec![
+        &f.env,
+        ReceiptQuantityInput {
+            line_id: 1,
+            quantity_delta: 1,
+        },
+        ReceiptQuantityInput {
+            line_id: 3,
+            quantity_delta: 1,
+        },
+    ];
+
+    let mixed_result = f
+        .client()
+        .mock_all_auths()
+        .try_submit_receipt(&80, &2, &mixed_quantities);
+
+    assert_eq!(
+        mixed_result,
+        Err(Ok(PoError::UnknownPoLine))
+    );
+
+    // Neither failed submission may persist a receipt header.
+    for receipt_id in [1_u64, 2_u64] {
+        assert_eq!(
+            f.client().try_get_receipt(&80, &receipt_id),
+            Err(Ok(PoError::ReceiptNotFound))
+        );
+    }
+
+    // No receipt-line records may be partially persisted.
+    for receipt_id in [1_u64, 2_u64] {
+        for line_id in [1_u32, 3_u32] {
+            assert_eq!(
+                f.client()
+                    .try_get_receipt_line(&80, &receipt_id, &line_id),
+                Err(Ok(PoError::ReceiptNotFound))
+            );
+        }
+    }
+
+    // Existing purchase order and its lines remain unchanged.
+    assert_eq!(header(&f, 80), po_before);
+    assert_eq!(f.client().get_line(&80, &1), line_a_before);
+    assert_eq!(f.client().get_line(&80, &2), line_b_before);
+
+    // No token transfers or unintended contract events.
+    assert_eq!(
+        (
+            token_balance(&f, &f.buyer),
+            token_balance(&f, &f.supplier),
+            token_balance(&f, &f.contract),
+        ),
+        balances_before
+    );
+
+    assert_eq!(f.env.events().all(), events_before);
 }
+
 
 #[test]
 fn oversized_receipt_quantity_is_rejected_without_state_changes() {
