@@ -962,7 +962,6 @@ fn empty_line_collection_is_rejected() {
     assert!(f.client().try_get_po(&55).is_err());
 }
 
-
 #[test]
 fn duplicate_adjacent_line_ids_return_exact_error_without_partial_state() {
     let f = fixture();
@@ -981,28 +980,21 @@ fn duplicate_adjacent_line_ids_return_exact_error_without_partial_state() {
         },
     ];
 
-    let result = f
-        .client()
-        .mock_all_auths()
-        .try_create_po(&47, &f.buyer, &f.supplier, &f.token, &lines);
+    let result =
+        f.client()
+            .mock_all_auths()
+            .try_create_po(&47, &f.buyer, &f.supplier, &f.token, &lines);
 
     assert_eq!(result, Err(Ok(PoError::DuplicateLineId)));
 
-    assert_eq!(
-        f.client().try_get_po(&47),
-        Err(Ok(PoError::NotFound))
-    );
-    assert_eq!(
-        f.client().try_get_line(&47, &1),
-        Err(Ok(PoError::NotFound))
-    );
+    assert_eq!(f.client().try_get_po(&47), Err(Ok(PoError::NotFound)));
+    assert_eq!(f.client().try_get_line(&47, &1), Err(Ok(PoError::NotFound)));
 
     assert!(
         f.env.events().all().events().is_empty(),
         "Duplicate line IDs must not emit creation events"
     );
 }
-
 
 #[test]
 fn duplicate_non_adjacent_line_ids_return_exact_error_without_partial_state() {
@@ -1027,17 +1019,14 @@ fn duplicate_non_adjacent_line_ids_return_exact_error_without_partial_state() {
         },
     ];
 
-    let result = f
-        .client()
-        .mock_all_auths()
-        .try_create_po(&56, &f.buyer, &f.supplier, &f.token, &lines);
+    let result =
+        f.client()
+            .mock_all_auths()
+            .try_create_po(&56, &f.buyer, &f.supplier, &f.token, &lines);
 
     assert_eq!(result, Err(Ok(PoError::DuplicateLineId)));
 
-    assert_eq!(
-        f.client().try_get_po(&56),
-        Err(Ok(PoError::NotFound))
-    );
+    assert_eq!(f.client().try_get_po(&56), Err(Ok(PoError::NotFound)));
 
     for line_id in [1_u32, 2_u32] {
         assert_eq!(
@@ -1082,7 +1071,6 @@ fn duplicate_po_id_does_not_overwrite_header_or_lines() {
 }
 
 #[test]
-
 #[test]
 fn multiplication_overflow_returns_exact_error_without_partial_state() {
     let f = fixture();
@@ -1095,21 +1083,15 @@ fn multiplication_overflow_returns_exact_error_without_partial_state() {
         },
     ];
 
-    let result = f
-        .client()
-        .mock_all_auths()
-        .try_create_po(&49, &f.buyer, &f.supplier, &f.token, &lines);
+    let result =
+        f.client()
+            .mock_all_auths()
+            .try_create_po(&49, &f.buyer, &f.supplier, &f.token, &lines);
 
     assert_eq!(result, Err(Ok(PoError::ArithmeticOverflow)));
 
-    assert_eq!(
-        f.client().try_get_po(&49),
-        Err(Ok(PoError::NotFound))
-    );
-    assert_eq!(
-        f.client().try_get_line(&49, &1),
-        Err(Ok(PoError::NotFound))
-    );
+    assert_eq!(f.client().try_get_po(&49), Err(Ok(PoError::NotFound)));
+    assert_eq!(f.client().try_get_line(&49, &1), Err(Ok(PoError::NotFound)));
 
     assert!(
         f.env.events().all().events().is_empty(),
@@ -1118,7 +1100,6 @@ fn multiplication_overflow_returns_exact_error_without_partial_state() {
 }
 
 #[test]
-
 #[test]
 fn aggregate_total_overflow_returns_exact_error_without_partial_state() {
     let f = fixture();
@@ -1136,17 +1117,14 @@ fn aggregate_total_overflow_returns_exact_error_without_partial_state() {
         },
     ];
 
-    let result = f
-        .client()
-        .mock_all_auths()
-        .try_create_po(&50, &f.buyer, &f.supplier, &f.token, &lines);
+    let result =
+        f.client()
+            .mock_all_auths()
+            .try_create_po(&50, &f.buyer, &f.supplier, &f.token, &lines);
 
     assert_eq!(result, Err(Ok(PoError::ArithmeticOverflow)));
 
-    assert_eq!(
-        f.client().try_get_po(&50),
-        Err(Ok(PoError::NotFound))
-    );
+    assert_eq!(f.client().try_get_po(&50), Err(Ok(PoError::NotFound)));
 
     for line_id in [1_u32, 2_u32] {
         assert_eq!(
@@ -1266,7 +1244,6 @@ fn line_count_boundary_validation_7_8_9() {
 }
 
 #[test]
-
 #[test]
 fn buyer_cannot_be_its_own_supplier() {
     let f = fixture();
@@ -1279,10 +1256,7 @@ fn buyer_cannot_be_its_own_supplier() {
 
     assert_eq!(result, Err(Ok(PoError::InvalidParties)));
 
-    assert_eq!(
-        f.client().try_get_po(&53),
-        Err(Ok(PoError::NotFound))
-    );
+    assert_eq!(f.client().try_get_po(&53), Err(Ok(PoError::NotFound)));
 
     for line_id in [1_u32, 2_u32] {
         assert_eq!(
@@ -3671,7 +3645,6 @@ fn fresh_funded_mutual_cancel_refunds_full_value() {
     assert_po_conservation(&f, 206);
 }
 
-
 #[test]
 fn get_po_refunded_value_returns_correct_values_across_lifecycle_states() {
     let f = fixture();
@@ -3753,7 +3726,6 @@ fn get_po_refunded_value_returns_correct_values_across_lifecycle_states() {
     assert_eq!(f.client().get_po_refunded_value(&306), 44);
 }
 
-
 #[test]
 fn get_po_refunded_value_returns_not_found_for_unknown_po() {
     let f = fixture();
@@ -3763,7 +3735,6 @@ fn get_po_refunded_value_returns_not_found_for_unknown_po() {
         Err(Ok(PoError::NotFound))
     );
 }
-
 
 #[test]
 fn failed_refund_transfer_rolls_back_mutual_cancellation() {
@@ -5082,4 +5053,284 @@ fn max_lines_po_settles_across_sparse_partial_receipts_to_closed() {
     assert_eq!(closed.paid_value, 400);
 
     assert_po_conservation(&f, 704);
+}
+
+// ========== Issue #342: Test Maximum Quantity and Unit-Price Boundary ==========
+
+#[test]
+fn max_u64_quantity_with_unit_price_one_calculates_correctly() {
+    let f = fixture();
+    let lines = soroban_sdk::vec![
+        &f.env,
+        LineInput {
+            line_id: 1,
+            ordered_quantity: u64::MAX,
+            unit_price: 1,
+        },
+    ];
+
+    authorized_create(&f, 1000, &lines);
+
+    let po_total = f.client().get_po_total_value(&1000);
+    let line_total = f.client().get_line_total_value(&1000, &1);
+
+    assert_eq!(po_total, i128::from(u64::MAX));
+    assert_eq!(line_total, i128::from(u64::MAX));
+}
+
+// ========== Issue #343: Test Unauthorized PO Creation with MockAuth ==========
+
+#[test]
+fn unauthorized_create_po_with_supplier_auth_is_rejected() {
+    let f = fixture();
+    let lines = valid_lines(&f.env);
+
+    let invoke = MockAuthInvoke {
+        contract: &f.contract,
+        fn_name: "create_po",
+        args: (
+            1001_u64,
+            f.buyer.clone(),
+            f.supplier.clone(),
+            f.token.clone(),
+            lines.clone(),
+        )
+            .into_val(&f.env),
+        sub_invokes: &[],
+    };
+
+    let result = f
+        .client()
+        .mock_auths(&[MockAuth {
+            address: &f.supplier,
+            invoke: &invoke,
+        }])
+        .try_create_po(&1001, &f.buyer, &f.supplier, &f.token, &lines);
+
+    assert_eq!(result, Err(Err(InvokeError::Abort)));
+
+    // Verify diagnostic event contains ScError::Auth
+    assert!(f.env.host().get_events().unwrap().0.iter().any(|event| {
+        use soroban_sdk::xdr::{ContractEventBody, ScError, ScVal};
+        let ContractEventBody::V0(body) = &event.event.body;
+        event.failed_call
+            && body
+                .topics
+                .iter()
+                .any(|topic| matches!(topic, ScVal::Error(ScError::Auth(_))))
+    }));
+
+    // Verify no PO or line records were persisted
+    assert!(f.client().try_get_po(&1001).is_err());
+    assert!(f.client().try_get_line(&1001, &1).is_err());
+    assert!(f.client().try_get_line(&1001, &2).is_err());
+}
+
+#[test]
+fn unauthorized_create_po_with_third_party_auth_is_rejected() {
+    let f = fixture();
+    let lines = valid_lines(&f.env);
+    let third_party = Address::generate(&f.env);
+
+    let invoke = MockAuthInvoke {
+        contract: &f.contract,
+        fn_name: "create_po",
+        args: (
+            1002_u64,
+            f.buyer.clone(),
+            f.supplier.clone(),
+            f.token.clone(),
+            lines.clone(),
+        )
+            .into_val(&f.env),
+        sub_invokes: &[],
+    };
+
+    let result = f
+        .client()
+        .mock_auths(&[MockAuth {
+            address: &third_party,
+            invoke: &invoke,
+        }])
+        .try_create_po(&1002, &f.buyer, &f.supplier, &f.token, &lines);
+
+    assert_eq!(result, Err(Err(InvokeError::Abort)));
+
+    // Verify diagnostic event contains ScError::Auth
+    assert!(f.env.host().get_events().unwrap().0.iter().any(|event| {
+        use soroban_sdk::xdr::{ContractEventBody, ScError, ScVal};
+        let ContractEventBody::V0(body) = &event.event.body;
+        event.failed_call
+            && body
+                .topics
+                .iter()
+                .any(|topic| matches!(topic, ScVal::Error(ScError::Auth(_))))
+    }));
+
+    // Verify no PO or line records were persisted
+    assert!(f.client().try_get_po(&1002).is_err());
+    assert!(f.client().try_get_line(&1002, &1).is_err());
+    assert!(f.client().try_get_line(&1002, &2).is_err());
+}
+
+// ========== Issue #344: Test Exact InvalidState Error and Zero Events on PO Acceptance ==========
+
+#[test]
+fn accept_po_emits_zero_events_and_repeated_acceptance_returns_exact_invalid_state() {
+    let f = fixture();
+    let lines = valid_lines(&f.env);
+    authorized_create(&f, 1003, &lines);
+
+    let po_before_accept = header(&f, 1003);
+    assert_eq!(po_before_accept.status, PoStatus::Draft);
+
+    // First acceptance - should succeed and emit zero contract events
+    authorized_accept(&f, 1003);
+
+    let po_after_accept = header(&f, 1003);
+    assert_eq!(po_after_accept.status, PoStatus::Accepted);
+
+    // Verify zero contract events emitted by the acceptance operation
+    assert!(
+        f.env
+            .events()
+            .all()
+            .filter_by_contract(&f.contract)
+            .events()
+            .is_empty(),
+        "PO acceptance must not emit contract events"
+    );
+
+    // Second acceptance - should fail with exact InvalidState error
+    let result = f.client().try_accept_po(&1003);
+    assert_eq!(
+        result,
+        Err(Ok(PoError::InvalidState)),
+        "Repeated acceptance must return exact InvalidState error"
+    );
+
+    // Verify PO remains in Accepted state
+    let po_after_second_attempt = header(&f, 1003);
+    assert_eq!(po_after_second_attempt, po_after_accept);
+}
+
+// ========== Issue #346: Test Exact ReceiptAlreadyExists Across All Receipt Statuses ==========
+
+#[test]
+fn duplicate_receipt_id_on_submitted_receipt_returns_exact_error() {
+    let f = fixture();
+    funded_flagship(&f, 1004);
+
+    let quantities = valid_receipt(&f);
+    authorized_submit(&f, 1004, 1, &quantities);
+
+    let original_receipt = f.client().get_receipt(&1004, &1);
+    assert_eq!(original_receipt.status, ReceiptStatus::Submitted);
+
+    let duplicate_quantities = soroban_sdk::vec![
+        &f.env,
+        ReceiptQuantityInput {
+            line_id: 1,
+            quantity_delta: 1,
+        },
+    ];
+
+    let result = f
+        .client()
+        .mock_all_auths()
+        .try_submit_receipt(&1004, &1, &duplicate_quantities);
+
+    assert_eq!(
+        result,
+        Err(Ok(PoError::ReceiptAlreadyExists)),
+        "Duplicate receipt ID on Submitted receipt must return exact ReceiptAlreadyExists error"
+    );
+
+    // Verify original receipt remains unchanged
+    let receipt_after = f.client().get_receipt(&1004, &1);
+    assert_eq!(receipt_after, original_receipt);
+}
+
+#[test]
+fn duplicate_receipt_id_on_settled_receipt_returns_exact_error() {
+    let f = fixture();
+    funded_flagship(&f, 1005);
+
+    let quantities = valid_receipt(&f);
+    authorized_submit(&f, 1005, 1, &quantities);
+    authorized_settle(&f, 1005, 1);
+
+    let original_receipt = f.client().get_receipt(&1005, &1);
+    assert_eq!(original_receipt.status, ReceiptStatus::Settled);
+
+    let duplicate_quantities = soroban_sdk::vec![
+        &f.env,
+        ReceiptQuantityInput {
+            line_id: 1,
+            quantity_delta: 1,
+        },
+    ];
+
+    let result = f
+        .client()
+        .mock_all_auths()
+        .try_submit_receipt(&1005, &1, &duplicate_quantities);
+
+    assert_eq!(
+        result,
+        Err(Ok(PoError::ReceiptAlreadyExists)),
+        "Duplicate receipt ID on Settled receipt must return exact ReceiptAlreadyExists error"
+    );
+
+    // Verify original receipt remains unchanged
+    let receipt_after = f.client().get_receipt(&1005, &1);
+    assert_eq!(receipt_after, original_receipt);
+}
+
+#[test]
+fn duplicate_receipt_id_on_rejected_receipt_returns_exact_error() {
+    let f = fixture();
+    funded_flagship(&f, 1006);
+
+    let quantities = valid_receipt(&f);
+    authorized_submit(&f, 1006, 1, &quantities);
+
+    let reject_invoke = MockAuthInvoke {
+        contract: &f.contract,
+        fn_name: "reject_receipt",
+        args: (1006_u64, 1_u64).into_val(&f.env),
+        sub_invokes: &[],
+    };
+    f.client()
+        .mock_auths(&[MockAuth {
+            address: &f.buyer,
+            invoke: &reject_invoke,
+        }])
+        .reject_receipt(&1006, &1);
+
+    let original_receipt = f.client().get_receipt(&1006, &1);
+    assert_eq!(original_receipt.status, ReceiptStatus::Rejected);
+
+    let duplicate_quantities = soroban_sdk::vec![
+        &f.env,
+        ReceiptQuantityInput {
+            line_id: 1,
+            quantity_delta: 1,
+        },
+    ];
+
+    let result = f
+        .client()
+        .mock_all_auths()
+        .try_submit_receipt(&1006, &1, &duplicate_quantities);
+
+    assert_eq!(
+        result,
+        Err(Ok(PoError::ReceiptAlreadyExists)),
+        "Duplicate receipt ID on Rejected receipt must return exact ReceiptAlreadyExists error"
+    );
+
+    // Verify original receipt remains unchanged
+    let receipt_after = f.client().get_receipt(&1006, &1);
+    assert_eq!(receipt_after, original_receipt);
 }
