@@ -896,6 +896,47 @@ impl PoSettlement {
             .ok_or(PoError::ReceiptNotFound)
     }
 
+        /// Returns `true` if the receipt is in `ReceiptStatus::Submitted`,
+    /// or `false` otherwise.
+    ///
+    /// No authorization is required.
+    ///
+    /// # Arguments
+    /// * `env` - The Soroban environment.
+    /// * `po_id` - Identifier of the PO that owns the receipt.
+    /// * `receipt_id` - Identifier of the receipt to check.
+    ///
+    /// # Errors
+    /// * [`PoError::ReceiptNotFound`] - no receipt is stored for the given ids.
+    pub fn is_receipt_submitted(
+        env: Env,
+        po_id: u64,
+        receipt_id: u64,
+    ) -> Result<bool, PoError> {
+        extend_contract_ttl(&env);
+
+        env.storage()
+            .persistent()
+            .get::<_, Receipt>(&DataKey::Receipt(po_id, receipt_id))
+            .map(|receipt| receipt.status == ReceiptStatus::Submitted)
+            .ok_or(PoError::ReceiptNotFound)
+    }
+
+
+        /// Returns whether a receipt exists for the given purchase order and receipt ID.
+    ///
+    /// The existence check is independent of the receipt's lifecycle status.
+    /// Submitted, Rejected, and Settled receipts remain registered.
+    ///
+    /// No authorization is required.
+    pub fn receipt_exists(env: Env, po_id: u64, receipt_id: u64) -> bool {
+        extend_contract_ttl(&env);
+
+        env.storage()
+            .persistent()
+            .has(&DataKey::Receipt(po_id, receipt_id))
+    }
+            
     /// Returns `true` if the receipt is in `ReceiptStatus::Settled`, or `false` otherwise.
     /// No authorization is required.
     ///
@@ -1038,6 +1079,20 @@ impl PoSettlement {
             .ok_or(PoError::NotFound)
     }
 
+
+                /// Returns whether a purchase order exists for the given PO ID.
+    ///
+    /// The existence check is independent of the PO's lifecycle status.
+    /// Draft, Accepted, Funded, Closed, and Cancelled POs remain registered.
+    ///
+    /// No authorization is required.
+    pub fn po_exists(env: Env, po_id: u64) -> bool {
+        extend_contract_ttl(&env);
+
+        env.storage()
+            .persistent()
+            .has(&DataKey::Header(po_id))
+    }
     /// Returns whether `po_id` is still in `Draft` status awaiting supplier acceptance.
     ///
     /// No authorization is required.
